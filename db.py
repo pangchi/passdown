@@ -507,6 +507,75 @@ def soft_delete_entry(entry_id):
         )
 
 
+def get_deleted_entries(limit=500):
+    """Soft-deleted entries (newest deletion first), each with its
+    attachments under "attachments" (rows as stored, including any that
+    were removed individually before the entry was)."""
+    with get_cursor() as cur:
+        cur.execute(
+            "SELECT * FROM passdown_entries WHERE is_deleted = TRUE "
+            "ORDER BY deleted_at DESC NULLS LAST, id DESC LIMIT %s",
+            (limit,),
+        )
+        entries = cur.fetchall()
+        if not entries:
+            return []
+        cur.execute(
+            "SELECT * FROM passdown_attachments WHERE entry_id = ANY(%s) ORDER BY id",
+            ([e["id"] for e in entries],),
+        )
+        by_entry = {}
+        for a in cur.fetchall():
+            by_entry.setdefault(a["entry_id"], []).append(a)
+    for e in entries:
+        e["attachments"] = by_entry.get(e["id"], [])
+    return entries
+
+
+def get_deleted_attachments(limit=500):
+    """Attachments removed on their own while their entry is still in the
+    log (attachments belonging to a deleted entry show under that entry)."""
+    with get_cursor() as cur:
+        cur.execute(
+            "SELECT a.*, e.tool_entity, e.author, e.created_at AS entry_created_at "
+            "FROM passdown_attachments a JOIN passdown_entries e ON e.id = a.entry_id "
+            "WHERE a.is_deleted = TRUE AND e.is_deleted = FALSE "
+            "ORDER BY a.deleted_at DESC NULLS LAST, a.id DESC LIMIT %s",
+            (limit,),
+        )
+        return cur.fetchall()
+
+
+def get_attachment_any(attachment_id):
+    """Like get_attachment() but also finds soft-deleted ones (for the
+    Deleted items page)."""
+    with get_cursor() as cur:
+        cur.execute("SELECT * FROM passdown_attachments WHERE id = %s", (attachment_id,))
+        return cur.fetchone()
+
+
+def restore_entry(entry_id):
+    """Undo soft_delete_entry(). Returns True if a deleted entry was restored."""
+    with get_cursor(commit=True) as cur:
+        cur.execute(
+            "UPDATE passdown_entries SET is_deleted = FALSE, deleted_at = NULL "
+            "WHERE id = %s AND is_deleted = TRUE",
+            (entry_id,),
+        )
+        return cur.rowcount > 0
+
+
+def restore_attachment(attachment_id):
+    """Undo soft_delete_attachment(). Returns True if one was restored."""
+    with get_cursor(commit=True) as cur:
+        cur.execute(
+            "UPDATE passdown_attachments SET is_deleted = FALSE, deleted_at = NULL "
+            "WHERE id = %s AND is_deleted = TRUE",
+            (attachment_id,),
+        )
+        return cur.rowcount > 0
+
+
 def add_attachment(entry_id, stored_filename, original_filename, mime_type, file_size):
     """Record an uploaded file's metadata against an entry."""
     with get_cursor(commit=True) as cur:

@@ -50,6 +50,11 @@ from db import (
     get_attachments_for_entries,
     get_attachment,
     soft_delete_attachment,
+    get_deleted_entries,
+    get_deleted_attachments,
+    get_attachment_any,
+    restore_entry,
+    restore_attachment,
     purge_oldest_attachments_over_disk_threshold,
 )
 
@@ -1271,6 +1276,65 @@ def delete_attachment_route(attachment_id):
     logger.info("Attachment #%d removed from entry #%d (%r, soft delete)", attachment_id, entry_id, attachment["original_filename"])
     flash(f'Removed "{attachment["original_filename"]}".', "success")
     return redirect(url_for("edit_entry", entry_id=entry_id))
+
+
+def _with_file_status(rows):
+    """Flag attachments whose file is gone from disk (e.g. removed by the
+    disk-pressure auto-purge) so the Deleted page can say so."""
+    for a in rows:
+        a["file_exists"] = os.path.exists(os.path.join(UPLOAD_DIR, a["stored_filename"]))
+    return rows
+
+
+@app.route("/deleted")
+def deleted_items():
+    """Read-only look at soft-deleted entries/attachments, with Restore.
+    Not in the main nav — linked from the footer only."""
+    entries = get_deleted_entries()
+    for e in entries:
+        _with_file_status(e["attachments"])
+    return render_template(
+        "deleted.html",
+        entries=entries,
+        attachments=_with_file_status(get_deleted_attachments()),
+    )
+
+
+@app.route("/deleted/entry/<int:entry_id>/restore", methods=["POST"])
+def restore_entry_route(entry_id):
+    if restore_entry(entry_id):
+        logger.info("Entry #%d restored to the log", entry_id)
+        flash(f"Entry #{entry_id} restored to the log.", "success")
+    else:
+        flash("That entry isn't deleted (or no longer exists).", "error")
+    return redirect(url_for("deleted_items"))
+
+
+@app.route("/deleted/attachment/<int:attachment_id>/restore", methods=["POST"])
+def restore_attachment_route(attachment_id):
+    attachment = get_attachment_any(attachment_id)
+    if attachment is None or not restore_attachment(attachment_id):
+        flash("That attachment isn't deleted (or no longer exists).", "error")
+    else:
+        logger.info("Attachment #%d restored to entry #%d", attachment_id, attachment["entry_id"])
+        flash(f'Restored "{attachment["original_filename"]}".', "success")
+    return redirect(url_for("deleted_items"))
+
+
+@app.route("/deleted/file/<int:attachment_id>")
+def deleted_attachment_file(attachment_id):
+    """Serve the file behind a (possibly soft-deleted) attachment so it can
+    be checked before restoring."""
+    attachment = get_attachment_any(attachment_id)
+    if attachment is None:
+        abort(404)
+    return send_from_directory(
+        UPLOAD_DIR,
+        attachment["stored_filename"],
+        as_attachment=False,
+        download_name=attachment["original_filename"],
+        mimetype=attachment["mime_type"],
+    )
 
 
 @app.route("/guide")

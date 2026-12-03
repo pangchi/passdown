@@ -837,3 +837,9 @@ fieldset:disabled { opacity: 0.6; }
 /* First name entered = the entry's writer */
 .entry-writer-bubble { font-weight: 700; }
 .namepicker-chip:first-child { font-weight: 700; }
+
+/* Deleted items page */
+.footer-link { color: inherit; opacity: 0.7; }
+.footer-link:hover { opacity: 1; }
+.deleted-note { color: var(--muted, #666); font-size: 0.9em; }
+.file-missing { color: #b3261e; font-size: 0.9em; }

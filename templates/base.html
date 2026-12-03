@@ -32,6 +32,7 @@
 
     <footer>
         <span id="build-date">v{{ app_version }} · Built {{ app_started_at }}</span>
+        · <a href="{{ url_for('deleted_items') }}" class="footer-link" title="View and restore removed entries and attachments">Deleted items</a>
     </footer>
 
     <script src="{{ url_for('static', filename='attachments.js') }}"></script>

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Deleted items — Shift Passdown{% endblock %}
+{% block content %}
+
+<section class="filters">
+    <h2>Deleted entries ({{ entries|length }})</h2>
+    <p class="deleted-note">Removed entries are hidden from the log but kept in the database. Restore puts an entry (with its attachments) back in the log.</p>
+    {% for e in entries %}
+        <article class="entry">
+            <div class="entry-meta">
+                <span class="entry-shift">{{ e.shift }}</span>
+                <span class="entry-time" data-iso="{{ e.created_at.isoformat() }}" data-prefix="Logged "></span>
+                <span class="entry-time" data-iso="{{ e.deleted_at.isoformat() if e.deleted_at else '' }}" data-prefix="Deleted "></span>
+                <span>{{ author_label(e.author) }}</span>
+                {% if e.category %}<span class="entry-category">{{ e.category }}</span>{% endif %}
+            </div>
+            {% if e.tool_entity %}<p class="entry-tool-heading">{{ e.tool_entity }}{% if e.chamber %} · {{ e.chamber }}{% endif %}</p>{% endif %}
+            <div class="entry-fields">
+                <p class="entry-field"><span class="field-label">Problem Statement</span> {{ e.problem_statement }}</p>
+                {% if e.action_items %}<p class="entry-field"><span class="field-label">Action Item(s)</span> {{ e.action_items }}</p>{% endif %}
+                {% if e.current_status %}<p class="entry-field"><span class="field-label">Current Status</span> {{ e.current_status }}</p>{% endif %}
+                {% if e.follow_up %}<p class="entry-field"><span class="field-label">Follow up</span> {{ e.follow_up }}</p>{% endif %}
+            </div>
+            {% if e.attachments %}
+                <p class="entry-field"><span class="field-label">Attachments</span>
+                {% for a in e.attachments %}
+                    {% if a.file_exists %}
+                        <a href="{{ url_for('deleted_attachment_file', attachment_id=a.id) }}" target="_blank">📎 {{ a.original_filename }}</a>{% if a.is_deleted %} <span class="deleted-note">(removed earlier)</span>{% endif %}
+                    {% else %}
+                        <span class="file-missing">📎 {{ a.original_filename }} — file no longer on disk</span>
+                    {% endif %}{% if not loop.last %}, {% endif %}
+                {% endfor %}
+                </p>
+            {% endif %}
+            <div class="entry-actions">
+                <form method="post" action="{{ url_for('restore_entry_route', entry_id=e.id) }}" class="inline-form"
+                      onsubmit="return confirm('Restore this entry to the log?');">
+                    <button type="submit">Restore entry</button>
+                </form>
+            </div>
+        </article>
+    {% else %}
+        <p>No deleted entries.</p>
+    {% endfor %}
+</section>
+
+<section class="filters">
+    <h2>Removed attachments ({{ attachments|length }})</h2>
+    <p class="deleted-note">Attachments removed from entries that are still in the log.</p>
+    {% for a in attachments %}
+        <article class="entry">
+            <div class="entry-meta">
+                <span class="entry-time" data-iso="{{ a.deleted_at.isoformat() if a.deleted_at else '' }}" data-prefix="Removed "></span>
+                <span>from entry #{{ a.entry_id }}{% if a.tool_entity %} ({{ a.tool_entity }}){% endif %}</span>
+            </div>
+            <p class="entry-field">
+                {% if a.file_exists %}
+                    <a href="{{ url_for('deleted_attachment_file', attachment_id=a.id) }}" target="_blank">📎 {{ a.original_filename }}</a>
+                {% else %}
+                    <span class="file-missing">📎 {{ a.original_filename }} — file no longer on disk, can't be restored</span>
+                {% endif %}
+            </p>
+            {% if a.file_exists %}
+                <div class="entry-actions">
+                    <form method="post" action="{{ url_for('restore_attachment_route', attachment_id=a.id) }}" class="inline-form">
+                        <button type="submit">Restore attachment</button>
+                    </form>
+                </div>
+            {% endif %}
+        </article>
+    {% else %}
+        <p>No removed attachments.</p>
+    {% endfor %}
+</section>
+
+<p><a href="{{ url_for('index') }}">← Back to the log</a></p>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-iso]').forEach(function (el) {
+        if (!el.dataset.iso) { el.remove(); return; }
+        var d = new Date(el.dataset.iso);
+        el.textContent = (el.dataset.prefix || '') + d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) +
+            ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    });
+});
+</script>
+{% endblock %}

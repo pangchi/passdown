@@ -3,6 +3,12 @@
 Versions match `APP_VERSION` in `config.py` (shown in the page footer).
 Newest first.
 
+## 1.6.4 — 2026-12-02
+- **New "Deleted items" page** (footer link, `/deleted`): view soft-deleted
+  entries and individually removed attachments, open their files, and
+  **Restore** them. Entries restore with their attachments; attachments
+  whose file was purged from disk are flagged and can't be restored.
+
 ## 1.6.3 — 2026-11-12
 - Log-file retention (daily files in `../passdown_logs`) is now configurable
   with `PASSDOWN_LOG_RETENTION_DAYS` in `.env`; default stays 90 days.

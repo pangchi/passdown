@@ -7,9 +7,9 @@ tools.
 
 ## Version
 
-**v1.6.3** — set in `config.APP_VERSION`, shown in the footer of every
+**v1.6.4** — set in `config.APP_VERSION`, shown in the footer of every
 page next to the build timestamp, in ISO 8601 with an explicit UTC
-offset (e.g. "v1.6.3 · Built 2026-08-18T01:51:58+00:00"). Rendered
+offset (e.g. "v1.6.4 · Built 2026-08-18T01:51:58+00:00"). Rendered
 server-side straight from `datetime.now(timezone.utc)` at process
 startup — always UTC regardless of the viewer's own timezone or the
 server's local system timezone.
@@ -115,10 +115,18 @@ you don't already have your own convention.
   Chamber, and Category are still fixed at creation time. Tool/Entity
   changes are tracked in the diff history the same way every other field
   is.
+- **Deleted items** (link in the page footer, deliberately not in the top
+  bar, at `/deleted`): lists removed entries (with who/when, full text and
+  attachments) and attachments removed on their own, each with a
+  **Restore** button, and lets you open the files to check them first.
+  Restoring an entry puts it back in the log with its attachments. An
+  attachment whose file was already removed by the disk-pressure auto-purge
+  is flagged "file no longer on disk" and can't be restored. Restores are
+  logged. Nothing here permanently deletes anything.
 - Attachments can be **removed** from the edit page, not just added —
   soft, same as removing an entry: the row is hidden everywhere (with a
   confirmation prompt first) but neither it nor the file on disk is
-  actually deleted, so it's recoverable by a DB admin. The one thing
+  actually deleted, so it's recoverable from the **Deleted items** page (below). The one thing
   that still genuinely deletes an attachment's file is the
   disk-pressure auto-purge (`config.ATTACHMENT_PURGE_DISK_THRESHOLD`)
   — which now purges already-removed attachments first, before ever
@@ -392,6 +400,7 @@ passdown/
 ├── templates/
 │   ├── base.html
 │   ├── index.html         # log view + add-entry form
+│   ├── deleted.html           # Deleted items: view + restore (footer link)
 │   ├── edit_entry.html
 │   ├── manage_names.html      # add/remove team members
 │   ├── manage_categories.html # add/remove categories
